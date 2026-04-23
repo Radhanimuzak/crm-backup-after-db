@@ -1,330 +1,176 @@
 <?php
 
-/* =========================================================
-   START PROGRAM
-   =========================================================
-   File ini adalah PROSES REGISTER USER (BACKEND PROCESS)
-
-   FLOW BESAR:
-   FORM REGISTER (register.php)
-        ↓ (POST)
-   FILE INI (process register)
-        ↓
-   VALIDASI (username, email, division-unit)
-        ↓
-   INSERT KE DATABASE (users table)
-        ↓
-   AMBIL DATA TAMBAHAN (division & unit)
-        ↓
-   GENERATE EMAIL TEMPLATE
-        ↓
-   KIRIM EMAIL KE ADMIN
-        ↓
-   REDIRECT KEMBALI KE register.php (SUCCESS / ERROR)
-
-========================================================= */
-
-
-/* =========================================================
-   STEP 1 — SESSION START
-   =========================================================
-   Digunakan untuk menyimpan pesan error / success
-   yang nanti ditampilkan di halaman register.php
-========================================================= */
 session_start();
 
-
-/* =========================================================
-   STEP 2 — LOAD CONFIG
-   =========================================================
-   database.php → koneksi ke database ($conn)
-   mail.php     → fungsi kirim email (sendMail)
-========================================================= */
+/* Sambung database */
 require "../../config/database.php";
+
+/* Function database */
+require "../../config/manageData.php";
+
+/* Function email */
 require "../../config/mail.php";
 
 
-/* =========================================================
-   STEP 3 — AMBIL INPUT DARI FORM (POST)
-   =========================================================
-   Data ini berasal dari FORM register.php (method POST)
-
-   INPUT SOURCE:
-   ../register.php (FORM USER)
-========================================================= */
-$user_name      = $_POST['user_name'];
-$user_fullname  = $_POST['user_fullname'];
-$user_email     = $_POST['user_email'];
-$user_mobile_no = $_POST['user_mobile_no'];
-$user_position  = $_POST['user_position'];
-$division_id    = $_POST['division_id'];
-$unit_id        = $_POST['unit_id'];
+/* Ambil data form */
+$user_name      = trim($_POST['user_name'] ?? '');
+$user_fullname  = trim($_POST['user_fullname'] ?? '');
+$user_email     = trim($_POST['user_email'] ?? '');
+$user_mobile_no = trim($_POST['user_mobile_no'] ?? '');
+$user_position  = trim($_POST['user_position'] ?? '');
+$division_id    = (int)($_POST['division_id'] ?? 0);
+$unit_id        = (int)($_POST['unit_id'] ?? 0);
 
 
-/* =========================================================
-   STEP 4 — VALIDASI USERNAME (UNIQUE)
-   =========================================================
-   CEK ke database:
-   users.user_name
-
-   TUJUAN:
-   Mencegah username duplicate
-========================================================= */
-$stmt = $conn->prepare("SELECT user_id FROM users WHERE user_name = ?");
-$stmt->bind_param("s", $user_name);
-$stmt->execute();
-$stmt->store_result();
-
-/* =========================================================
-   JIKA USERNAME SUDAH ADA:
-   → STOP PROCESS
-   → SIMPAN ERROR KE SESSION
-   → REDIRECT BALIK KE FORM
-========================================================= */
-if($stmt->num_rows > 0){
-
-    $_SESSION['register_error'] = "Username already used";
-    header("Location: ../register.php");
-    exit();
-
-}
-
-
-/* =========================================================
-   STEP 5 — VALIDASI EMAIL (UNIQUE)
-   =========================================================
-   CEK ke database:
-   users.user_email
-
-   TUJUAN:
-   Mencegah email duplicate
-========================================================= */
-$stmt = $conn->prepare("SELECT user_id FROM users WHERE user_email = ?");
-$stmt->bind_param("s", $user_email);
-$stmt->execute();
-$stmt->store_result();
-
-/* =========================================================
-   JIKA EMAIL SUDAH ADA:
-   → STOP PROCESS
-   → SIMPAN ERROR
-   → REDIRECT
-========================================================= */
-if($stmt->num_rows > 0){
-
-    $_SESSION['register_error'] = "Email already registered";
-    header("Location: ../register.php");
-    exit();
-
-}
-
-
-/* =========================================================
-   STEP 6 — VALIDASI RELASI DIVISION & UNIT
-   =========================================================
-   CEK:
-   apakah unit_id tersebut benar milik division_id
-
-   DATABASE:
-   table units (unit_id, division_id)
-
-   TUJUAN:
-   memastikan data konsisten (tidak salah mapping)
-========================================================= */
-$stmt = $conn->prepare("SELECT unit_id FROM units WHERE unit_id=? AND division_id=?");
-$stmt->bind_param("ii", $unit_id, $division_id);
-$stmt->execute();
-$stmt->store_result();
-
-/* =========================================================
-   JIKA TIDAK VALID:
-   → STOP PROCESS
-   → ERROR
-========================================================= */
-if($stmt->num_rows == 0){
-
-    $_SESSION['register_error'] = "Selected unit does not belong to the selected division.";
-    header("Location: ../register.php");
-    exit();
-
-}
-
-
-/* =========================================================
-   STEP 7 — INSERT USER KE DATABASE
-   =========================================================
-   TABLE: users
-
-   DATA FLOW:
-   FORM → PHP → DATABASE
-
-   STATUS DEFAULT:
-   'inactive' → user belum aktif sebelum assign role
-========================================================= */
-$stmt = $conn->prepare("
-
-INSERT INTO users(
-
-user_name,
-user_fullname,
-user_email,
-user_mobile_no,
-user_position,
-division_id,
-unit_id,
-user_status,
-created_at,
-updated_at
-
-)
-
-VALUES(?,?,?,?,?,?,?,'inactive',NOW(),NOW())
-
-");
-
-$stmt->bind_param(
-"sssssii",
-$user_name,
-$user_fullname,
-$user_email,
-$user_mobile_no,
-$user_position,
-$division_id,
-$unit_id
+/* Semak username sudah guna */
+$checkUser = selectData(
+    $conn,
+    "users",
+    "user_id",
+    ["user_name" => $user_name],
+    "s"
 );
 
-$stmt->execute();
+if ($checkUser->num_rows > 0) {
+
+    $_SESSION['register_error'] = "Username has already been used.";
+    header("Location: ../register.php");
+    exit();
+}
 
 
-/* =========================================================
-   STEP 8 — AMBIL USER_ID TERBARU
-   =========================================================
-   Digunakan untuk:
-   → link assign role
-========================================================= */
-$user_id = $conn->insert_id;
+/* Semak email sudah daftar */
+$checkEmail = selectData(
+    $conn,
+    "users",
+    "user_id",
+    ["user_email" => $user_email],
+    "s"
+);
+
+if ($checkEmail->num_rows > 0) {
+
+    $_SESSION['register_error'] = "Email has already been registered.";
+    header("Location: ../register.php");
+    exit();
+}
 
 
-/* =========================================================
-   STEP 9 — AMBIL NAMA DIVISION
-   =========================================================
-   SOURCE:
-   table divisions
+/* Semak unit ikut division */
+$checkUnit = selectData(
+    $conn,
+    "units",
+    "unit_id",
+    [
+        "unit_id"     => $unit_id,
+        "division_id" => $division_id
+    ],
+    "ii"
+);
 
-   DIGUNAKAN UNTUK:
-   isi email template
-========================================================= */
-$division_query = mysqli_query($conn,"SELECT division_name FROM divisions WHERE division_id='$division_id'");
-$division = mysqli_fetch_assoc($division_query);
-$division_name = $division['division_name'];
+if ($checkUnit->num_rows === 0) {
 
-
-/* =========================================================
-   STEP 10 — AMBIL NAMA UNIT
-   =========================================================
-   SOURCE:
-   table units
-
-   DIGUNAKAN UNTUK:
-   isi email template
-========================================================= */
-$unit_query = mysqli_query($conn,"SELECT unit_name FROM units WHERE unit_id='$unit_id'");
-$unit = mysqli_fetch_assoc($unit_query);
-$unit_name = $unit['unit_name'];
+    $_SESSION['register_error'] = "Units do not match the selected division.";
+    header("Location: ../register.php");
+    exit();
+}
 
 
-/* =========================================================
-   STEP 11 — GENERATE LINK ASSIGN ROLE
-   =========================================================
-   FLOW:
-   ADMIN akan klik link ini → masuk ke:
-   /admin/user-role-assignment.php
+/* Simpan user baru */
+$insert = insertData(
+    $conn,
+    "users",
+    [
+        "user_name"      => $user_name,
+        "user_fullname"  => $user_fullname,
+        "user_email"     => $user_email,
+        "user_mobile_no" => $user_mobile_no,
+        "user_position"  => $user_position,
+        "division_id"    => $division_id,
+        "unit_id"        => $unit_id,
+        "user_status"    => "inactive",
+        "created_at"     => date("Y-m-d H:i:s"),
+        "updated_at"     => date("Y-m-d H:i:s")
+    ]
+);
 
-   PARAMETER:
-   user_id (yang baru dibuat)
 
-========================================================= */
-$link = "http://localhost/kaiadmin-lite-1.2.0/admin/user-role-assignment.php?user_id=".$user_id;
+/* Ambil user id baru */
+$user_id = $insert['insert_id'];
 
 
-/* =========================================================
-   STEP 12 — LOAD EMAIL TEMPLATE
-   =========================================================
-   FILE SOURCE:
-   ../../email_templates/admin_new_user.html
+/* Ambil nama division */
+$getDivision = selectData(
+    $conn,
+    "divisions",
+    "division_name",
+    ["division_id" => $division_id],
+    "i"
+);
 
-   LALU:
-   replace placeholder dengan data user
-========================================================= */
+$division = $getDivision->fetch_assoc();
+$division_name = $division['division_name'] ?? '';
+
+
+/* Ambil nama unit */
+$getUnit = selectData(
+    $conn,
+    "units",
+    "unit_name",
+    ["unit_id" => $unit_id],
+    "i"
+);
+
+$unit = $getUnit->fetch_assoc();
+$unit_name = $unit['unit_name'] ?? '';
+
+
+/* Link assign role */
+$link = "http://localhost/kaiadmin-lite-1.2.0/admin/user-role-assignment.php?user_id=" . $user_id;
+
+
+/* Ambil template email */
 $template = file_get_contents("../../email_templates/admin_new_user.html");
 
-$template = str_replace("{{username}}",$user_name,$template);
-$template = str_replace("{{fullname}}",$user_fullname,$template);
-$template = str_replace("{{email}}",$user_email,$template);
-$template = str_replace("{{mobile}}",$user_mobile_no,$template);
-$template = str_replace("{{position}}",$user_position,$template);
-$template = str_replace("{{division}}",$division_name,$template);
-$template = str_replace("{{unit}}",$unit_name,$template);
-$template = str_replace("{{assign_link}}",$link,$template);
+
+/* Tukar data dalam template */
+$template = str_replace("{{username}}", $user_name, $template);
+$template = str_replace("{{fullname}}", $user_fullname, $template);
+$template = str_replace("{{email}}", $user_email, $template);
+$template = str_replace("{{mobile}}", $user_mobile_no, $template);
+$template = str_replace("{{position}}", $user_position, $template);
+$template = str_replace("{{division}}", $division_name, $template);
+$template = str_replace("{{unit}}", $unit_name, $template);
+$template = str_replace("{{assign_link}}", $link, $template);
 
 
-/* =========================================================
-   STEP 13 — AMBIL SEMUA EMAIL ADMIN
-   =========================================================
-   SOURCE:
-   users table
-
-   KONDISI:
-   role_id = 1 (ADMIN)
-========================================================= */
-$admins = mysqli_query($conn,"SELECT user_email FROM users WHERE role_id=1");
+/* Ambil semua admin */
+$admins = selectData(
+    $conn,
+    "users",
+    "user_email",
+    ["role_id" => 2],
+    "i"
+);
 
 
-/* =========================================================
-   STEP 14 — KIRIM EMAIL KE SEMUA ADMIN
-   =========================================================
-   FUNCTION:
-   sendMail()
-
-   FLOW:
-   PHP → mail.php → SMTP → Email Admin
-
-========================================================= */
-while($admin = mysqli_fetch_assoc($admins)){
+/* Hantar email ke admin */
+while ($admin = $admins->fetch_assoc()) {
 
     sendMail(
         $admin['user_email'],
         "New User Registration",
         $template
     );
-
 }
 
 
-/* =========================================================
-   STEP 15 — SET SUCCESS MESSAGE
-   =========================================================
-   Disimpan ke SESSION untuk ditampilkan di UI
-========================================================= */
+/* Message berjaya */
 $_SESSION['register_success'] = true;
 
 
-/* =========================================================
-   STEP 16 — REDIRECT (END FLOW)
-   =========================================================
-   Kembali ke:
-   ../register.php
-
-   STATUS:
-   SUCCESS
-========================================================= */
+/* Kembali semula */
 header("Location: ../register.php");
 exit();
-
-
-/* =========================================================
-   END PROGRAM
-   =========================================================
-========================================================= */
 
 ?>

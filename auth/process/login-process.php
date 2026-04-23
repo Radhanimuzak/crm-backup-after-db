@@ -1,261 +1,105 @@
+<!-- semua code ni baru -->
 <?php
 
-/* =========================================================
-    START PROGRAM
-   =========================================================
-   FILE INI BERFUNGSI UNTUK:
-   → PROSES LOGIN USER
-
-   FLOW BESAR:
-   FORM LOGIN (username & password)
-        ↓
-   FILE INI (VALIDASI + SESSION)
-        ↓
-   DATABASE (cek user)
-        ↓
-   REDIRECT ke dashboard sesuai role
-========================================================= */
 session_start();
 
-/* =========================================================
-   LOAD DATABASE
-   =========================================================
-   SUMBER:
-   → ../../config/database.php
-
-   OUTPUT:
-   → $conn (koneksi MySQL)
-
-   DIGUNAKAN UNTUK:
-   - query user
-   - update last login
-   - update remember me
-========================================================= */
+/* Sambung database */
 require_once(__DIR__ . "/../../config/database.php");
+/* Function manage data */
 require_once(__DIR__ . "/../../config/manageData.php");
-/* =========================================================
-   STEP 1 — AMBIL INPUT DARI FORM LOGIN
-   =========================================================
-   SUMBER INPUT:
-   → FORM HTML (method POST)
 
-   FIELD:
-   - username
-   - password
-   - redirect (optional)
-   - remember (checkbox)
 
-   FLOW:
-   USER INPUT
-        ↓
-   $_POST
-        ↓
-   disimpan ke variable
-========================================================= */
+/* Ambil input form */
 $redirect = $_POST['redirect'] ?? '';
-$username = $_POST['username'] ?? '';
+$username = trim($_POST['username'] ?? '');
 $password = $_POST['password'] ?? '';
 
-/* =========================================================
-   STEP 2 — VALIDASI USERNAME KE DATABASE
-   =========================================================
-   TUJUAN:
-   - cek apakah username ada di table users
 
-   KEAMANAN:
-   - menggunakan prepared statement (ANTI SQL INJECTION)
-
-   FLOW:
-   username
-        ↓
-   query database (users)
-        ↓
-   hasil disimpan di $result
-========================================================= */
-require_once(__DIR__ . "/../../config/manageData.php");
-
+/* Semak user ikut username */
 $result = selectData($conn, "users", "*", ["user_name" => $username], "s");
-/* =========================================================
-   STEP 3 — CEK USER ADA ATAU TIDAK
-   =========================================================
-   OUTPUT:
-   - jika ADA (num_rows = 1) → lanjut login
-   - jika TIDAK ADA → error login
-========================================================= */
+
+
+/* Jika user jumpa */
 if ($result->num_rows === 1) {
 
-    /* =========================================================
-       AMBIL DATA USER
-       =========================================================
-       OUTPUT:
-       - $user (array data user dari database)
-    ========================================================= */
     $user = $result->fetch_assoc();
 
-    /* =========================================================
-       STEP 4 — VERIFY PASSWORD
-       =========================================================
-       TUJUAN:
-       - mencocokkan password input dengan hash di database
 
-       FLOW:
-       password input
-            ↓
-       password_verify()
-            ↓
-       cocok / tidak
-    ========================================================= */
+    /* Semak password */
     if (password_verify($password, $user['user_password'])) {
 
-        /* =========================================================
-           STEP 5 — CEK STATUS AKUN
-           =========================================================
-           TUJUAN:
-           - hanya user dengan status 'active' yang boleh login
 
-           OUTPUT:
-           - jika bukan active → STOP + redirect login
-        ========================================================= */
+        /* Semak status akaun */
         if ($user['user_status'] !== 'active') {
 
-            $_SESSION['error'] = "Your account is not active";
+            $_SESSION['error'] = "your account is inactive.";
             header("Location: ../login.php");
             exit;
         }
 
-        /* =========================================================
-           STEP 6 — REMEMBER ME SYSTEM
-           =========================================================
-           TUJUAN:
-           - menyimpan password (encoded) jika user centang remember
 
-           FLOW:
-           checkbox remember
-                ↓
-           encode password (base64)
-                ↓
-           simpan ke database (users.remember_password)
+        /* Simpan remember me */
+        if (isset($_POST['remember'])) {
 
-           CATATAN:
-           - jika tidak dicentang → hapus (NULL)
-        ========================================================= */
-          if (isset($_POST['remember'])) {
+            $remember_password = base64_encode($password);
 
-               // encode password supaya boleh autofill balik
-               $remember_password = base64_encode($password);
+            updateData(
+                $conn,
+                "users",
+                [
+                    "remember_password" => $remember_password
+                ],
+                [
+                    "user_id" => $user['user_id']
+                ]
+            );
 
-               $stmt_remember = $conn->prepare("
-                    UPDATE users 
-                    SET remember_password = ? 
-                    WHERE user_id = ?
-               ");
+        } else {
 
-               $stmt_remember->bind_param("si", $remember_password, $user['user_id']);
-               $stmt_remember->execute();
+            updateData(
+                $conn,
+                "users",
+                [
+                    "remember_password" => null
+                ],
+                [
+                    "user_id" => $user['user_id']
+                ]
+            );
+        }
 
-               } else {
 
-               // kalau tak tick remember, kosongkan data
-               $stmt_remember = $conn->prepare("
-                    UPDATE users 
-                    SET remember_password = NULL 
-                    WHERE user_id = ?
-               ");
-
-               $stmt_remember->bind_param("i", $user['user_id']);
-               $stmt_remember->execute();
-          }
-          
-        /* =========================================================
-           STEP 7 — SET SESSION LOGIN
-           =========================================================
-           TUJUAN:
-           - menyimpan data user ke session
-
-           FLOW:
-           user login berhasil
-                ↓
-           buat session baru (anti session hijacking)
-                ↓
-           simpan data user
-
-           OUTPUT SESSION:
-           - user_id
-           - user_name
-           - email
-           - role
-        ========================================================= */
+        /* Refresh session baru */
         session_regenerate_id(true);
 
-        $_SESSION['user_id']   = $user['user_id'];
 
-        // BARU (KONSISTEN)
+        /* Simpan session user */
+        $_SESSION['user_id']   = $user['user_id'];
         $_SESSION['user_name'] = $user['user_name'];
         $_SESSION['email']     = $user['user_email'];
         $_SESSION['role']      = $user['role_id'];
 
-        /* =========================================================
-           STEP 8 — UPDATE LAST LOGIN
-           =========================================================
-           TUJUAN:
-           - mencatat waktu login terakhir
 
-           FLOW:
-           login berhasil
-                ↓
-           update database (last_login = NOW())
-        ========================================================= */
-        $update = $conn->prepare("UPDATE users SET last_login = NOW() WHERE user_id = ?");
-        $update->bind_param("i", $user['user_id']);
-        $update->execute();
+        /* Update login terakhir */
+        updateData(
+            $conn,
+            "users",
+            [
+                "last_login" => date("Y-m-d H:i:s")
+            ],
+            [
+                "user_id" => $user['user_id']
+            ]
+        );
 
-        /* =========================================================
-           STEP 9 — VALIDASI REDIRECT CUSTOM
-           =========================================================
-           TUJUAN:
-           - jika ada redirect dari halaman sebelumnya
 
-           VALIDASI:
-           - tidak boleh mengandung:
-             → admin
-             → manager
-             → staff
-
-           (untuk mencegah manipulasi URL)
-
-           FLOW:
-           redirect input
-                ↓
-           valid → redirect ke URL tersebut
-        ========================================================= */
+        /* Redirect custom jika ada */
         if (!empty($redirect)) {
-
-            if (
-                strpos($redirect, "admin") === false &&
-                strpos($redirect, "manager") === false &&
-                strpos($redirect, "staff") === false
-            ) {
-                header("Location: " . $redirect);
-                exit;
-            }
+            header("Location: " . $redirect);
+            exit;
         }
 
-        /* =========================================================
-           STEP 10 — REDIRECT BERDASARKAN ROLE
-           =========================================================
-           TUJUAN:
-           - mengarahkan user ke dashboard sesuai role
-
-           ROLE MAPPING:
-           1 → admin
-           2 → manager
-           3 → staff
-
-           ARAH FILE:
-           → /admin/dashboard.php
-           → /manager/dashboard.php
-           → /staff/dashboard.php
-        ========================================================= */
+        /* Redirect ikut role */
         switch ($user['role_id']) {
 
             case 1:
@@ -275,45 +119,20 @@ if ($result->num_rows === 1) {
                 break;
         }
 
-        /* =========================================================
-        END SUCCESS LOGIN FLOW
-        ========================================================= */
         exit;
 
     } else {
 
-        /* =========================================================
-           PASSWORD SALAH
-           =========================================================
-           FLOW:
-           password tidak cocok
-                ↓
-           set error
-                ↓
-           kembali ke login
-        ========================================================= */
-        $_SESSION['error'] = "Invalid username or password.";
+        /* Password salah */
+        $_SESSION['error'] = "Username or password is incorrect.";
         header("Location: ../login.php");
         exit;
     }
 
 } else {
 
-    /* =========================================================
-       USERNAME TIDAK DITEMUKAN
-       =========================================================
-       FLOW:
-       username tidak ada di database
-            ↓
-       set error
-            ↓
-       kembali ke login
-    ========================================================= */
-    $_SESSION['error'] = "Invalid username or password.";
+    /* User tiada */
+    $_SESSION['error'] = "Username or password is incorrect.";
     header("Location: ../login.php");
     exit;
 }
-
-/* =========================================================
-   END PROGRAM
-========================================================= */

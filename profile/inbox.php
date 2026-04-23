@@ -1,25 +1,30 @@
 <?php
 session_start();
 
-/* ======================================
-   LOGIN CHECK
-====================================== */
+/* Semak login */
 require "../config/auth-check.php";
+
+/* Sambung database */
 require "../config/database.php";
 
-/* ======================================
-   ADMIN ONLY
-====================================== */
-if($_SESSION['role'] != 1){
+/* Function manageData */
+require "../config/manageData.php";
+
+
+/* ===============================
+   Admin sahaja
+=============================== */
+if ($_SESSION['role'] != 1) {
     header("Location: ../auth/login.php");
     exit();
 }
 
-/* ======================================
-   GET PENDING REGISTER USER
-====================================== */
+
+/* ===============================
+   Ambil user pending register
+=============================== */
 $query = mysqli_query($conn,"
-SELECT 
+SELECT
     user_id,
     user_name,
     user_fullname,
@@ -31,41 +36,37 @@ AND role_id IS NULL
 ORDER BY created_at DESC
 ");
 
-$total = mysqli_num_rows($query);
+/* Jumlah inbox */
+$total = $query->num_rows;
 ?>
 
 <!DOCTYPE html>
 <html lang="en">
+
 <head>
 
 <meta charset="UTF-8">
 <title>Inbox</title>
 
-<?php include('../includes/header.php'); ?>
+<?php include("../includes/header.php"); ?>
 
 <style>
 
-/* ===============================
-PAGE
-=============================== */
+/* page */
 .inbox-wrapper{
-    max-width: 980px;
-    margin: 0 auto;
+    max-width:980px;
+    margin:0 auto;
 }
 
-/* ===============================
-CARD
-=============================== */
+/* card */
 .inbox-card{
-    background:#ffffff;
+    background:#fff;
     border-radius:14px;
     padding:25px;
-    box-shadow:0 4px 14px rgba(0,0,0,0.05);
+    box-shadow:0 4px 14px rgba(0,0,0,.05);
 }
 
-/* ===============================
-MAIL ROW
-=============================== */
+/* row */
 .mail-row{
     display:flex;
     justify-content:space-between;
@@ -75,7 +76,7 @@ MAIL ROW
     border-bottom:1px solid #eef1f6;
     text-decoration:none;
     color:#222;
-    transition:0.2s ease;
+    transition:.2s ease;
 }
 
 .mail-row:hover{
@@ -83,16 +84,14 @@ MAIL ROW
     color:#111;
 }
 
-/* ===============================
-LEFT SIDE
-=============================== */
+/* kiri */
 .mail-left{
     display:flex;
     gap:15px;
     align-items:flex-start;
 }
 
-/* ICON */
+/* icon */
 .mail-icon{
     width:48px;
     height:48px;
@@ -106,7 +105,7 @@ LEFT SIDE
     font-size:18px;
 }
 
-/* CONTENT */
+/* text */
 .mail-subject{
     font-weight:700;
     font-size:15px;
@@ -126,7 +125,7 @@ LEFT SIDE
     text-align:right;
 }
 
-/* unread dot */
+/* dot */
 .unread-dot{
     width:10px;
     height:10px;
@@ -135,16 +134,11 @@ LEFT SIDE
     margin-top:6px;
 }
 
-/* EMPTY */
+/* kosong */
 .empty-box{
     text-align:center;
     padding:60px 20px;
     color:#888;
-}
-
-.page-desc{
-    color:#6c757d;
-    font-size:14px;
 }
 
 </style>
@@ -155,20 +149,22 @@ LEFT SIDE
 
 <div class="wrapper">
 
-    <!-- SIDEBAR -->
+    <!-- sidebar -->
     <?php include "../includes/sidebar.php"; ?>
 
     <div class="main-panel">
 
-        <!-- TOPBAR -->
+        <!-- topbar -->
         <?php include "../includes/topbar.php"; ?>
 
         <div class="container">
             <div class="page-inner">
 
-                <!-- PAGE TITLE -->
+                <!-- tajuk -->
                 <div class="page-header mb-4">
-                    <h3 class="fw-bold mb-1">Inbox</h3>
+                    <h3 class="fw-bold mb-1">
+                        Inbox
+                    </h3>
                 </div>
 
                 <div class="row justify-content-center">
@@ -184,15 +180,17 @@ LEFT SIDE
                                     </h4>
                                 </div>
 
-                                <?php if($total > 0): ?>
+                                <?php if ($total > 0): ?>
 
-                                    <?php while($row = mysqli_fetch_assoc($query)): ?>
+                                    <?php while ($row = $query->fetch_assoc()): ?>
 
-                                    <!-- FULL ROW CLICKABLE -->
-                                    <a class="mail-row"
-                                       href="../admin/user-role-assignment.php?user_id=<?= $row['user_id']; ?>">
+                                    <!-- row klik -->
+                                    <a
+                                        class="mail-row"
+                                        href="../admin/user-role-assignment.php?user_id=<?= $row['user_id']; ?>"
+                                    >
 
-                                        <!-- LEFT -->
+                                        <!-- kiri -->
                                         <div class="mail-left">
 
                                             <div class="unread-dot"></div>
@@ -208,19 +206,24 @@ LEFT SIDE
                                                 </div>
 
                                                 <div class="mail-preview">
-                                                    <strong><?= htmlspecialchars($row['user_fullname']); ?></strong>
-                                                    has registered and is waiting for role assignment.
+                                                    <strong>
+                                                        <?= htmlspecialchars($row['user_fullname']); ?>
+                                                    </strong>
+
+                                                    has registered and waiting for role assignment.
                                                 </div>
 
                                             </div>
 
                                         </div>
 
-                                        <!-- RIGHT -->
+                                        <!-- kanan -->
                                         <div class="mail-time">
+
                                             <?= date("d M Y", strtotime($row['created_at'])); ?>
                                             <br>
                                             <?= date("h:i A", strtotime($row['created_at'])); ?>
+
                                         </div>
 
                                     </a>
@@ -229,10 +232,14 @@ LEFT SIDE
 
                                 <?php else: ?>
 
+                                    <!-- kosong -->
                                     <div class="empty-box">
+
                                         <i class="fa fa-inbox fa-2x mb-3"></i>
                                         <br>
+
                                         No new messages
+
                                     </div>
 
                                 <?php endif; ?>
@@ -250,6 +257,7 @@ LEFT SIDE
     </div>
 
 </div>
+
 
 <!-- JS -->
 <script src="../assets/js/core/jquery-3.7.1.min.js"></script>

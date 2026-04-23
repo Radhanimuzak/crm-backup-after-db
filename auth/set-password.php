@@ -1,54 +1,73 @@
 <?php
 
-/* =====================================================
-   [START FILE]
-   Validasi token reset password
-===================================================== */
+/* Sambung database */
+require "../config/database.php";
 
-require "../config/database.php";   /* ambil koneksi DB */
+/* Function database */
+require "../config/manageData.php";
 
-if(!isset($_GET['token'])){   /* cek token dari URL */
+
+/* Semak token URL */
+if (!isset($_GET['token'])) {
+
     echo "Invalid link";
     exit();
 }
 
-$token = $_GET['token'];   /* ambil token */
 
-$query = mysqli_query($conn,"SELECT * FROM users WHERE verify_token='$token'"); 
-/* cari token dalam DB */
+/* Ambil token */
+$token = trim($_GET['token']);
 
-if(mysqli_num_rows($query)==0){   /* token tak valid */
-    echo "<h2 style='text-align:center;margin-top:100px;font-family:Arial'>
-    Password already created or link invalid
-    </h2>";
+
+/* Cari token dalam database */
+$result = selectData(
+    $conn,
+    "users",
+    "*",
+    [
+        "verify_token" => $token
+    ],
+    "s"
+);
+
+
+/* Jika token tak sah */
+if ($result->num_rows === 0) {
+
+    echo "
+    <h2 style='text-align:center;margin-top:100px;font-family:Arial'>
+        Password already created or link invalid
+    </h2>
+    ";
+
     exit();
 }
 
-$user = mysqli_fetch_assoc($query);   /* ambil data user */
+
+/* Ambil data user */
+$user = $result->fetch_assoc();
 
 ?>
 
 <!DOCTYPE html>
 <html lang="en">
+
 <head>
 
-<!-- SETTING -->
 <meta charset="UTF-8">
-<title>Create Password</title>
 <meta name="viewport" content="width=device-width, initial-scale=1">
 
-<!-- CSS -->
+<title>Create Password</title>
+
 <link rel="stylesheet" href="/kaiadmin-lite-1.2.0/assets/css/bootstrap.min.css">
 <link rel="stylesheet" href="/kaiadmin-lite-1.2.0/assets/css/plugins.min.css">
 <link rel="stylesheet" href="/kaiadmin-lite-1.2.0/assets/css/kaiadmin.min.css">
 
-<!-- ICON -->
 <link rel="stylesheet"
 href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.0/css/all.min.css">
 
 <style>
 
-/* BODY */
 body{
     background:#f5f7fd;
     font-family:'Public Sans',sans-serif;
@@ -58,14 +77,12 @@ body{
     justify-content:center;
 }
 
-/* CARD */
 .card{
     width:420px;
     padding:40px;
     border-radius:18px;
 }
 
-/* BUTTON */
 .btn-kai-dark{
     background:#2a2f5b;
     border:none;
@@ -78,17 +95,14 @@ body{
     background:#111628;
 }
 
-/* INPUT */
 .form-control{
     height:48px;
 }
 
-/* ICON */
 .input-group-text{
     cursor:pointer;
 }
 
-/* SUCCESS */
 .success-icon{
     width:110px;
     height:110px;
@@ -102,7 +116,6 @@ body{
     position:relative;
 }
 
-/* CHECK */
 .success-icon::after{
     content:'';
     width:32px;
@@ -114,7 +127,6 @@ body{
     opacity:0;
 }
 
-/* ANIMATION */
 @keyframes checkAnim{
     0%{
         opacity:0;
@@ -126,230 +138,197 @@ body{
     }
 }
 
-/* MODAL */
 .modal-content{
     border-radius:14px;
 }
 
 </style>
+
 </head>
 
-<body> <!-- [START HALAMAN] Dipanggil dari link email (ada token) -->
+<body>
 
-    <div class="card shadow"> <!-- Container UI -->
+<div class="card shadow">
 
-        <h3 class="fw-bold mb-3 text-center">
-            Create Your Password
-        </h3> <!-- Tajuk -->
+    <h3 class="fw-bold mb-3 text-center">
+        Create Your Password
+    </h3>
 
-        <p class="text-muted text-center mb-4">
-            Your account has been approved.<br>
-            Please create a password to activate your account.
-        </p> <!-- Info user -->
-
-        <form id="setPasswordForm" method="POST">
-        <!-- [START FORM]
-             METHOD: POST
-             HANTAR DATA → backend (file sama / process file)
-             DATA: token, password, confirm_password -->
-
-            <input type="hidden" name="token" value="<?php echo $token; ?>">
-            <!-- TOKEN:
-                 SUMBER → $_GET (URL email)
-                 FUNGSI → kenal pasti user dalam DB
-                 ARAH → frontend → backend -->
-
-            <div class="form-group mb-3">
-
-                <label>New Password</label>
-
-                <div class="input-group">
-
-                    <input type="password"
-                           name="password"
-                           id="password"
-                           class="form-control"
-                           placeholder="Enter new password"
-                           required>
-                    <!-- PASSWORD:
-                         INPUT user
-                         ARAH → dihantar ke backend (POST)
-                         BACKEND → hash + simpan DB -->
-
-                    <button type="button"
-                            class="input-group-text bg-white"
-                            onclick="togglePassword('password','eye1')">
-                    <!-- TOGGLE:
-                         UI sahaja (show/hide)
-                         TAK dihantar ke backend -->
-
-                        <i class="fa-solid fa-eye" id="eye1"></i>
-                    </button>
-
-                </div>
-
-            </div>
+    <p class="text-muted text-center mb-4">
+        Your account has been approved.<br>
+        Please create a password to activate your account.
+    </p>
 
 
-            <div class="form-group mb-4">
+    <form id="setPasswordForm" method="POST">
 
-                <label>Confirm Password</label>
+        <!-- Token hidden -->
+        <input type="hidden"
+               name="token"
+               value="<?php echo $token; ?>">
 
-                <div class="input-group">
 
-                    <input type="password"
-                           name="confirm_password"
-                           id="confirm_password"
-                           class="form-control"
-                           placeholder="Confirm password"
-                           required>
-                    <!-- CONFIRM PASSWORD:
-                         INPUT user
-                         BACKEND → compare dengan password -->
+        <!-- Password -->
+        <div class="form-group mb-3">
 
-                    <button type="button"
-                            class="input-group-text bg-white"
-                            onclick="togglePassword('confirm_password','eye2')">
-                    <!-- UI sahaja -->
+            <label>New Password</label>
 
-                        <i class="fa-solid fa-eye" id="eye2"></i>
-                    </button>
+            <div class="input-group">
 
-                </div>
+                <input type="password"
+                       name="password"
+                       id="password"
+                       class="form-control"
+                       placeholder="Enter new password"
+                       required>
 
-            </div>
+                <button type="button"
+                        class="input-group-text bg-white"
+                        onclick="togglePassword('password','eye1')">
 
-            <button class="btn btn-kai-dark w-100">
-                Set Password
-            </button>
-            <!-- SUBMIT:
-                 ACTION → hantar POST:
-                 $_POST['token']
-                 $_POST['password']
-                 $_POST['confirm_password']
-                 
-                 FLOW BACKEND:
-                 1. ambil token
-                 2. cari user (DB)
-                 3. check password == confirm
-                 4. hash password
-                 5. update DB
-                 6. redirect -->
+                    <i class="fa-solid fa-eye" id="eye1"></i>
 
-        </form> <!-- [END FORM] -->
-
-    </div>
-
-<!-- ========================== SUCCESS MODAL ========================== -->
-<div class="modal fade" id="successModal"> <!-- Modal → dipaparkan bila success -->
-
-    <div class="modal-dialog modal-dialog-centered"> <!-- Posisi tengah -->
-
-        <div class="modal-content">
-
-            <div class="modal-body text-center p-4"> <!-- Body modal -->
-
-                <div class="success-icon"></div> <!-- Icon visual -->
-
-                <h4 class="fw-bold">
-                    Password Created
-                </h4> <!-- Tajuk success -->
-
-                <p class="text-muted">
-                    Your password has been successfully created.
-                </p> <!-- Info user -->
-
-                <button
-                    class="btn btn-kai-dark mt-3"
-                    onclick="redirectLogin()"> <!-- Klik → pergi ke login -->
-                    Go to Login
                 </button>
 
             </div>
 
         </div>
 
-    </div>
+
+        <!-- Confirm -->
+        <div class="form-group mb-4">
+
+            <label>Confirm Password</label>
+
+            <div class="input-group">
+
+                <input type="password"
+                       name="confirm_password"
+                       id="confirm_password"
+                       class="form-control"
+                       placeholder="Confirm password"
+                       required>
+
+                <button type="button"
+                        class="input-group-text bg-white"
+                        onclick="togglePassword('confirm_password','eye2')">
+
+                    <i class="fa-solid fa-eye" id="eye2"></i>
+
+                </button>
+
+            </div>
+
+        </div>
+
+
+        <button class="btn btn-kai-dark w-100">
+            Set Password
+        </button>
+
+    </form>
 
 </div>
 
-<!-- ========================== LOAD JS ========================== -->
-<script src="/kaiadmin-lite-1.2.0/assets/js/core/jquery-3.7.1.min.js"></script> <!-- jQuery (manipulasi DOM) -->
 
-<script src="/kaiadmin-lite-1.2.0/assets/js/core/bootstrap.min.js"></script> <!-- Bootstrap (modal function) -->
+<!-- Modal success -->
+<div class="modal fade" id="successModal">
 
-<script src="/kaiadmin-lite-1.2.0/assets/js/kaiadmin.min.js"></script> <!-- Theme UI -->
+<div class="modal-dialog modal-dialog-centered">
+<div class="modal-content">
+
+<div class="modal-body text-center p-4">
+
+<div class="success-icon"></div>
+
+<h4 class="fw-bold">
+Password Created
+</h4>
+
+<p class="text-muted">
+Your password has been successfully created.
+</p>
+
+<button class="btn btn-kai-dark mt-3"
+        onclick="redirectLogin()">
+
+Go to Login
+
+</button>
+
+</div>
+</div>
+</div>
+</div>
+
+
+<script src="/kaiadmin-lite-1.2.0/assets/js/core/jquery-3.7.1.min.js"></script>
+<script src="/kaiadmin-lite-1.2.0/assets/js/core/bootstrap.min.js"></script>
+<script src="/kaiadmin-lite-1.2.0/assets/js/kaiadmin.min.js"></script>
 
 <script>
 
-/* ========================== TOGGLE PASSWORD ========================== */
-function togglePassword(fieldId,iconId){ // input: id input + id icon
+/* Show hide password */
+function togglePassword(fieldId, iconId){
 
-    var input = document.getElementById(fieldId); // ambil field password
-    var icon  = document.getElementById(iconId);  // ambil icon mata
+    let input = document.getElementById(fieldId);
+    let icon  = document.getElementById(iconId);
 
-    if(input.type === "password"){ // jika masih hidden
+    if(input.type === "password"){
 
-        input.type = "text"; // tukar jadi nampak
+        input.type = "text";
         icon.classList.remove("fa-eye");
         icon.classList.add("fa-eye-slash");
 
     }else{
 
-        input.type = "password"; // tukar balik hidden
+        input.type = "password";
         icon.classList.remove("fa-eye-slash");
         icon.classList.add("fa-eye");
-
     }
 }
 
-/* ========================== SUBMIT FORM ========================== */
-document.getElementById("setPasswordForm").addEventListener("submit",function(e){
 
-    e.preventDefault(); // stop submit default → validate dulu
+/* Submit form */
+document.getElementById("setPasswordForm").addEventListener("submit", function(e){
 
-    var pass    = document.getElementById("password").value;         // ambil password
-    var confirm = document.getElementById("confirm_password").value; // ambil confirm
+    e.preventDefault();
 
-    if(pass !== confirm){ // check sama atau tidak
+    let pass    = document.getElementById("password").value;
+    let confirm = document.getElementById("confirm_password").value;
 
-        alert("Password does not match!"); // error
-        return; // stop → tak hantar ke backend
+    if(pass !== confirm){
 
+        alert("Password does not match!");
+        return;
     }
 
-/* ========================== AJAX SAVE PASSWORD ========================== */
-$.post("process/set-password-process.php", $(this).serialize(), function(){
-    /* HANTAR DATA → ke backend file:
-    process/set-password-process.php
-    DATA dihantar:
-    - token
-    - password
-    - confirm_password
-    (ambil dari form → serialize) */
+    $.post(
+        "process/set-password-process.php",
+        $(this).serialize(),
+        function(){
 
-    showSuccess(); // bila backend response (success) → panggil function ini
+            showSuccess();
+        }
+    );
+
 });
 
-}); // END submit event (dari form sebelumnya)
 
-/* ========================== SHOW SUCCESS MODAL ========================== */
+/* Papar modal */
 function showSuccess(){
 
-    var success = new bootstrap.Modal(document.getElementById('successModal'));
-    // ambil modal HTML (id: successModal)
+    let success =
+    new bootstrap.Modal(document.getElementById("successModal"));
 
-    success.show(); 
-    // papar modal → tanda password berjaya diset
-
+    success.show();
 }
 
-/* ========================== REDIRECT LOGIN ========================== */
+
+/* Ke login */
 function redirectLogin(){
 
-    window.location.href = "login.php"; 
-    // redirect user ke login page
-
+    window.location.href = "login.php";
 }
 
 </script>

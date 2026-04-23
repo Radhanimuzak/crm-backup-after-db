@@ -2,24 +2,6 @@
 // =====================================================
 // [MULA SISTEM]
 // =====================================================
-// Titik permulaan pelaksanaan fail ini apabila halaman dibuka
-
-// =====================================================
-// MULAKAN SESSION
-// =====================================================
-// Mengaktifkan session PHP
-// Fungsi:
-// - Menyimpan data sementara daripada halaman lain (backend)
-// - Digunakan untuk komunikasi antara fail (redirect)
-
-// SUMBER DATA SESSION:
-// berasal daripada fail:
-// ➜ process/register-process.php
-
-// JENIS DATA YANG DITERIMA:
-// - $_SESSION['register_error']   → jika pendaftaran gagal
-// - $_SESSION['register_success'] → jika berjaya
-
 session_start();
 ?>
 
@@ -48,10 +30,7 @@ session_start();
 
     <!-- TEMPLATE CSS (FAIL TEMPATAN PROJEK) -->
     <!-- SUMBER FAIL:
-         /kaiadmin-lite-1.2.0/assets/css/
-         
-         Digunakan untuk gaya UI (bukan pemprosesan data)
-    -->
+         /kaiadmin-lite-1.2.0/assets/css/ Digunakan untuk gaya UI -->
     <link rel="stylesheet" href="/kaiadmin-lite-1.2.0/assets/css/bootstrap.min.css">
     <link rel="stylesheet" href="/kaiadmin-lite-1.2.0/assets/css/plugins.min.css">
     <link rel="stylesheet" href="/kaiadmin-lite-1.2.0/assets/css/kaiadmin.min.css">
@@ -62,10 +41,7 @@ session_start();
     ===================================================== -->
 <style>
 
-    /* MULA STYLE
-       Bahagian ini hanya untuk paparan (frontend)
-       Tidak ambil data, tidak hantar data, tidak ke pangkalan data */
-
+    /* MULA STYLE */
     /* Body: tetapkan paparan asas halaman */
     body{
         background:#f5f7fd; /* warna latar belakang */
@@ -161,10 +137,7 @@ session_start();
         border-radius:14px;
     }
 
-    /* TAMAT STYLE
-       Aliran:
-       HTML → CSS ini → dipaparkan kepada pengguna
-       (tidak berkaitan dengan backend sama sekali) */
+    /* TAMAT STYLE*/
 </style>
 
 </head>
@@ -179,12 +152,10 @@ session_start();
 ===================================================== -->
 
 <div class="container register-wrapper">
-    <!-- WRAPPER UTAMA
-         Fungsi: tempat susun atur borang (tiada pemprosesan data) -->
+    <!-- WRAPPER UTAMA -->
 
     <div class="card shadow register-card">
-        <!-- CARD BORANG
-             Fungsi: paparan kotak borang -->
+        <!-- CARD BORANG -->
 
         <!-- TAJUK -->
         <h3 class="fw-bold mb-2">Create Account</h3>
@@ -197,19 +168,6 @@ session_start();
 
         <!-- =====================================================
              SEMAK DATA DARI BACKEND (SESSION)
-             
-             SUMBER DATA:
-             ➜ process/register-process.php
-
-             ALIRAN:
-             1. Pengguna hantar borang (di halaman ini)
-             2. Data dihantar ke:
-                → process/register-process.php
-             3. Jika RALAT:
-                → backend set:
-                   $_SESSION['register_error']
-             4. Backend redirect kembali ke halaman ini
-             5. Kod ini menangkap & memaparkan ralat
         ===================================================== -->
         <?php if(isset($_SESSION['register_error'])){ ?>
 
@@ -233,24 +191,6 @@ session_start();
 
  <!-- =====================================================
      [FORM MULA]
-     TITIK PERMULAAN PENGAMBILAN DATA DARIPADA PENGGUNA
-     
-     SUMBER INPUT:
-     → PENGGUNA (frontend / pelayar)
-
-     METHOD:
-     → POST (data tidak dipaparkan dalam URL)
-
-     TUJUAN HANTAR DATA:
-     → process/register-process.php (fail backend)
-
-     ALIRAN:
-     Pengguna isi borang
-        ↓
-     Klik butang submit (nanti di bawah)
-        ↓
-     Semua input dihantar ke:
-     process/register-process.php
 ===================================================== -->
 <form method="POST" action="process/register-process.php">
 
@@ -263,13 +203,6 @@ session_start();
 
     <!-- =========================
          INPUT USERNAME
-         SUMBER: pengguna taip di pelayar
-         
-         DIHANTAR KE BACKEND:
-         → $_POST['user_name']
-
-         DIGUNAKAN DI:
-         → register-process.php
     ========================= -->
     <div class="form-group mb-3 input-icon">
         <i class="fa fa-user"></i>
@@ -277,8 +210,7 @@ session_start();
     </div>
 
     <!-- =========================
-         INPUT NAMA PENUH
-         → $_POST['user_fullname']
+         INPUT NAMA PENUH → $_POST['user_fullname']
     ========================= -->
     <div class="form-group mb-3 input-icon">
         <i class="fa fa-id-card"></i>
@@ -286,8 +218,7 @@ session_start();
     </div>
 
     <!-- =========================
-         INPUT EMEL
-         → $_POST['user_email']
+         INPUT EMEL → $_POST['user_email']
     ========================= -->
     <div class="form-group mb-3 input-icon">
         <i class="fa fa-envelope"></i>
@@ -295,8 +226,7 @@ session_start();
     </div>
 
     <!-- =========================
-         INPUT NOMBOR TELEFON
-         → $_POST['user_mobile_no']
+         INPUT NOMBOR TELEFON → $_POST['user_mobile_no']
     ========================= -->
     <div class="form-group mb-3 input-icon">
         <i class="fa fa-phone"></i>
@@ -304,39 +234,16 @@ session_start();
     </div>
 <!-- =====================================================
      [TAMAT ALIRAN BAHAGIAN INI]
-
-     RINGKASAN ALIRAN:
-     Pengguna isi input
-        ↓
-     Data disimpan sementara dalam pelayar
-        ↓
-     Apabila submit:
-        ↓
-     Dihantar ke:
-     process/register-process.php
-        ↓
-     Backend akan:
-     - ambil $_POST
-     - sahkan data
-     - simpan ke pangkalan data 
 ===================================================== -->
 
 <!-- =========================
      DATA KERJA (SAMBUNGAN INPUT PENGGUNA)
-     SUMBER: PENGGUNA (frontend)
-     AKAN DIHANTAR KE BACKEND
 ========================= -->
 <div class="section-title">Work Information</div>
 
 <!-- =========================
      JAWATAN
      INPUT DARIPADA PENGGUNA
-     
-     DIHANTAR KE:
-     → $_POST['user_position']
-
-     DIGUNAKAN DI:
-     → process/register-process.php
 ========================= -->
 <div class="form-group mb-3 input-icon">
     <i class="fa fa-briefcase"></i>
@@ -345,13 +252,6 @@ session_start();
 
 <!-- =========================
      BAHAGIAN (DIVISION)
-     PENGGUNA PILIH DROPDOWN
-     
-     NILAI YANG DIHANTAR:
-     → $_POST['division_id']
-
-     CATATAN:
-     value (1,2,3,...) adalah ID daripada jadual pangkalan data (division)
 ========================= -->
 <div class="form-group mb-3">
     <select name="division_id" class="form-select" required>
@@ -367,13 +267,6 @@ session_start();
 
 <!-- =========================
      UNIT
-     PENGGUNA PILIH DROPDOWN
-     
-     DIHANTAR KE:
-     → $_POST['unit_id']
-
-     CATATAN:
-     biasanya berkaitan dengan jadual unit dalam pangkalan data
 ========================= -->
 <div class="form-group mb-4">
     <select name="unit_id" class="form-select" required>
@@ -388,12 +281,6 @@ session_start();
 
 <!-- =========================
      BUTANG HANTAR (TRIGGER UTAMA)
-     
-     AKSI:
-     PENGGUNA KLIK → BORANG DIHANTAR
-     
-     TUJUAN:
-     → process/register-process.php
 ========================= -->
 <button type="submit" class="btn btn-kai-dark w-100 mb-3">
     Register
@@ -401,11 +288,6 @@ session_start();
 
 <!-- =========================
      NAVIGASI
-     TIDAK BERKAITAN DENGAN DATA
-     HANYA PINDAH HALAMAN
-     
-     HALA TUJU:
-     → login.php
 ========================= -->
 <div class="text-center">
     <span class="text-muted small">
@@ -420,35 +302,14 @@ session_start();
 </form>
 <!-- =====================================================
      [TAMAT BORANG / TITIK AKHIR INPUT]
-
-     ALIRAN LENGKAP BAHAGIAN INI:
-
-     1. Pengguna isi data (jawatan, bahagian, unit)
-     2. Klik butang "Register"
-     3. Semua data dihantar ke:
-        → process/register-process.php
-     4. Backend:
-        - ambil $_POST
-        - sahkan data
-        - simpan ke pangkalan data
-        - set SESSION (berjaya / ralat)
-     5. Redirect kembali ke halaman ini
 ===================================================== -->
 
 </div>
 </div>
-<!-- PENUTUP WRAPPER UI
-     Tiada pemprosesan data
-     Hanya penutup struktur paparan -->
+<!-- PENUTUP WRAPPER UI -->
 
 <!-- =====================================================
      MODAL BERJAYA (POPUP)
-     
-     FUNGSI:
-     Memaparkan mesej jika pendaftaran BERJAYA
-
-     TIDAK MENGAMBIL DATA SECARA LANGSUNG
-     Hanya dipaparkan jika dicetuskan oleh JS (di bawah)
 ===================================================== -->
 <div class="modal fade" id="registerSuccess">
     <div class="modal-dialog modal-dialog-centered">
@@ -481,16 +342,6 @@ session_start();
 
 <!-- =====================================================
      FAIL JS (FUNGSI FRONTEND)
-     
-     SUMBER FAIL:
-     /kaiadmin-lite-1.2.0/assets/js/
-
-     FUNGSI:
-     - jQuery → pembantu JS
-     - Bootstrap → untuk modal (popup)
-     - kaiadmin → UI tambahan
-
-     TIDAK BERKAITAN DENGAN PANGKALAN DATA
 ===================================================== -->
 <script src="/kaiadmin-lite-1.2.0/assets/js/core/jquery-3.7.1.min.js"></script>
 <script src="/kaiadmin-lite-1.2.0/assets/js/core/bootstrap.min.js"></script>
@@ -499,19 +350,6 @@ session_start();
 <?php
 // =====================================================
 // SEMAK STATUS BERJAYA DARI BACKEND
-//
-// SUMBER:
-// process/register-process.php
-//
-// ALIRAN:
-// 1. Pengguna hantar borang
-// 2. Data dihantar ke:
-//    → process/register-process.php
-// 3. Jika BERJAYA:
-//    → backend set:
-//       $_SESSION['register_success']
-// 4. Redirect kembali ke halaman ini
-// 5. Bahagian ini menyemak session tersebut
 // =====================================================
 if(isset($_SESSION['register_success'])){
 ?>
@@ -534,25 +372,7 @@ unset($_SESSION['register_success']);
 }
 ?>
 
-<!-- =====================================================
-     [TAMAT SISTEM]
-
-     ALIRAN AKHIR:
-
-     Backend (register-process.php)
-         ↓
-     set SESSION berjaya
-         ↓
-     redirect ke halaman ini
-         ↓
-     kod ini semak session
-         ↓
-     paparkan modal berjaya
-         ↓
-     session dipadam
-         ↓
-     selesai
-===================================================== -->
+<!-- [TAMAT SISTEM] -->
 
 </body>
 </html>
